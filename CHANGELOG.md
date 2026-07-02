@@ -1,5 +1,21 @@
 # Changelog — MaGuru_MonoFiscal
 
+## 1.1.0 — 2026-07-02
+
+### Added
+- `Per-Product Tax Rate Attribute` config field (`mono_fiscal/general/tax_rate_attribute`) — product attribute code holding comma-separated Checkbox ПРРО tax rate IDs per SKU; falls back to `Default Tax Rate IDs` when empty for a given product. Needed for catalogs with mixed VAT rates (20%, 7%, 0%)
+- **Download PDF** / **View on DPS** actions column in the `Fiscal Checks` admin grid (`System → Monobank → Fiscal Checks`) — previously read-only, required opening the related order to reach a check's PDF or DPS link
+
+### Fixed
+- **"Monobank Fiscal Checks" section never rendered in admin order view** — `FiscalInfo::getOrder()` read block `data('order')`, which nothing ever set, instead of the `Registry` `current_order` key used by the rest of the module's admin blocks
+- **Download PDF link invisible in the normal case** — visibility condition only checked `pdf_data`, which is `null` whenever the PDF was successfully written to `pdf_path` on disk (the common path); now checks `pdf_path` too
+- **Download PDF 404** — `getDownloadPdfUrl()` built the action URL as `downloadpdf`, which doesn't match the `DownloadCheckPdf` controller class (Magento's action router lowercases and compares full class names, not just camelCase-aware prefixes); corrected to `downloadcheckpdf`
+
+### Changed
+- Fiscal Checks table in admin order view restyled — fixed column widths, borders, and truncated `Check ID` (full UUID shown in a tooltip) so the 6-column table no longer overflows its container
+- Added missing DocBlocks to `_construct()` overrides, `configure()`/helper methods in Console Commands, `Cron::execute()`, observer helper methods per project DocBlock conventions
+- Documented required message queue consumer setup (`app/etc/env.php` → `cron_consumers_runner`) in README — without it, fiscal checks are never fetched automatically after payment
+
 ## 1.0.1 — 2026-05-18
 
 ### Added

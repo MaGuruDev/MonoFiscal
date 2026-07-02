@@ -29,6 +29,36 @@ bin/magento cache:flush
 
 ---
 
+## Message Queue Setup
+
+Fiscal check fetch is published to Magento's message queue instead of being called synchronously from the payment-success observer. **The queue does nothing until a consumer processes it** — Magento does not run consumers automatically out of the box.
+
+| Consumer | Purpose |
+|----------|---------|
+| `mono_fiscal.check.fetch` | Fetch fiscal check(s) from Monobank after successful payment |
+
+**Recommended:** register the consumer in `app/etc/env.php` so Magento's own cron picks it up automatically (no extra process to manage):
+
+```php
+'cron_consumers_runner' => [
+    'cron_run' => true,
+    'max_messages' => 200,
+    'consumers' => [
+        'mono_fiscal.check.fetch',
+    ]
+],
+```
+
+**Alternative:** run a persistent process under supervisor/systemd:
+
+```bash
+bin/magento queue:consumers:start mono_fiscal.check.fetch
+```
+
+Without one of the above, fiscal checks are never fetched automatically after payment — the "Fiscal Checks" section in the order view stays empty and the customer email never sends, even though the check exists on Monobank/Checkbox's side. Use the **Fetch Checks** button in the admin order view (calls the API synchronously) to retrieve checks manually while the queue is unconfigured.
+
+---
+
 ## Configuration
 
 **Stores → Configuration → MaGuru → Monobank Fiscal (ПРРО)**
@@ -38,6 +68,9 @@ bin/magento cache:flush
 | Enabled | Enable/disable fiscal integration |
 | Send Basket Order | Include itemized product list (`basketOrder`) in invoice for ПРРО receipts |
 | Email Fiscal Check | Send customer an email with the fiscal receipt link (taxUrl) after payment |
+| Checkbox Tax Rate IDs | Comma-separated Checkbox ПРРО tax rate integer IDs applied to all basket items by default (e.g. `1` or `1,2`). Not a VAT percentage — an ID assigned by Checkbox for your merchant account; get it from your Monobank acquiring manager |
+| Per-Product Tax Rate Attribute | Product attribute code holding comma-separated tax rate IDs for that specific product. Falls back to `Checkbox Tax Rate IDs` when empty for a product. Use for catalogs with mixed VAT rates |
+| UKTZED Attribute | Product attribute code holding the УКТЗЕД commodity code, if required for your product categories |
 
 ---
 
@@ -52,6 +85,7 @@ bin/magento cache:flush
 - Injects `basketOrder[]` into the invoice payload at creation time
 - Each item: `{name, qty, sum (kopecks), code (SKU), unit, tax[]}`
 - Activates only when **Send Basket Order** is enabled
+- Tax rate per item resolves from **Per-Product Tax Rate Attribute** first, falling back to **Checkbox Tax Rate IDs** when the product's attribute is empty — supports catalogs with mixed VAT rates
 
 ### Fiscalization on Returns (Credit Memo)
 - Injects `items[]` into the cancel/refund payload
@@ -69,10 +103,11 @@ bin/magento cache:flush
 ### Admin Grid
 - **System → Monobank → Fiscal Checks** — all fiscal checks with status, type, source, tax URL link
 - Filter by status, invoice ID, date range; CSV export
+- Per-row actions: **Download PDF** and **View on DPS**
 
 ### Order View Block
 - Fiscal checks table embedded in the Magento admin order view
-- Shows check ID, status, type, source, direct link to ДПС receipt
+- Shows check ID, status, type, source, direct link to ДПС receipt, and a Download PDF link
 
 ---
 
@@ -106,7 +141,7 @@ Payment success
 bin/clinotty php vendor/bin/phpunit -c app/code/MaGuru/MonoFiscal/Test/Unit/phpunit.xml
 ```
 
-49 unit tests · 77 assertions · PHPStan Level 8 ✅
+94 unit tests · 148 assertions · PHPStan Level 8 ✅
 
 ---
 
