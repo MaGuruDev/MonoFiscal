@@ -2,6 +2,10 @@
 
 Automatic Ukrainian ПРРО (Програмний реєстратор розрахункових операцій) fiscal receipt integration via Monobank Acquiring. Fetches, stores, and displays fiscal check links after each successful payment. Supports basket order injection for itemized fiscal receipts, fiscalization on returns, retry of failed checks, and customer email notification.
 
+> **Scope:** listens only to `MaGuru_MonoPayment` events (`mono_payment_invoice_success` etc.). Orders paid via `MaGuru_MonoChast` (installments) are **not** fiscalized by this module — and don't need to be: Monobank fiscalizes Частинами purchases on their own side.
+>
+> **Running alongside `MaGuru_CheckboxFiscal`?** That module fiscalizes every payment method by default, including `monopay` — which would double-fiscalize the same sale. In CheckboxFiscal's config, set **"Fiscalize Only These Payment Methods"** to exclude `monopay` (leave it out of the selection) so only MonoFiscal handles those orders.
+
 **Requires:** `maguru/module-mono-core` + `maguru/module-mono-payment`
 
 ---
